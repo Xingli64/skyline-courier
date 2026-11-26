@@ -1,0 +1,1248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SKYLINE COURIER: SEVEN SKIES</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { width:100%; height:100%; background:#0b1020; overflow:hidden;
+    font-family:"Segoe UI", "Helvetica Neue", Arial, sans-serif; color:#eaf2ff;
+    -webkit-user-select:none; user-select:none; }
+  #wrap { position:fixed; inset:0; }
+  canvas#game { position:absolute; inset:0; width:100%; height:100%; display:block; background:#87b5d9; }
+
+  /* ---------- generic overlay screens ---------- */
+  .screen { position:absolute; inset:0; display:none; flex-direction:column; align-items:center;
+    justify-content:center; z-index:10; padding:24px; text-align:center;
+    background:radial-gradient(ellipse at 50% 35%, rgba(20,40,80,.55), rgba(4,8,20,.88)); }
+  .screen.on { display:flex; }
+  .panel { background:rgba(10,18,38,.92); border:1px solid #3d5a8a; border-radius:14px;
+    padding:26px 34px; max-width:860px; width:100%; max-height:92vh; overflow-y:auto;
+    box-shadow:0 18px 60px rgba(0,0,0,.6); }
+  h1.logo { font-size:58px; letter-spacing:6px; font-weight:800; color:#ffd75e;
+    text-shadow:0 3px 0 #b8860b, 0 8px 28px rgba(0,0,0,.7); }
+  .tagline { color:#a9c6ee; letter-spacing:3px; margin:6px 0 22px; font-size:15px; }
+  h2.ptitle { font-size:26px; color:#ffd75e; letter-spacing:2px; margin-bottom:14px; }
+  .btn { display:inline-block; cursor:pointer; border:1px solid #6f9bd8; background:linear-gradient(#2c4d80,#1b3257);
+    color:#eaf2ff; padding:11px 26px; border-radius:9px; font-size:16px; letter-spacing:1px; margin:5px;
+    transition:all .12s; font-weight:600; }
+  .btn:hover { background:linear-gradient(#3a619c,#25406b); transform:translateY(-1px); }
+  .btn.gold { background:linear-gradient(#c79a2e,#8f6a14); border-color:#ffd75e; color:#fff8e0; }
+  .btn.gold:hover { background:linear-gradient(#dfb13f,#a87c1a); }
+  .btn:disabled { opacity:.38; cursor:not-allowed; transform:none; }
+  .btn.small { padding:6px 14px; font-size:13px; }
+  .money { color:#7be495; font-weight:700; }
+  .muted { color:#8fa8cc; font-size:13px; }
+  .controls-grid { display:grid; grid-template-columns:auto auto; gap:4px 18px; text-align:left;
+    margin:14px auto; width:fit-content; font-size:14px; color:#c9dbf5; }
+  .controls-grid b { color:#ffd75e; font-weight:700; text-align:right; }
+
+  /* ---------- hangar ---------- */
+  .cards { display:flex; gap:14px; justify-content:center; flex-wrap:wrap; margin-bottom:16px; }
+  .card { background:rgba(23,42,78,.85); border:2px solid #33507e; border-radius:12px; padding:14px 16px;
+    width:248px; text-align:left; cursor:pointer; transition:all .12s; }
+  .card:hover { border-color:#6f9bd8; }
+  .card.sel { border-color:#ffd75e; box-shadow:0 0 0 2px rgba(255,215,94,.35), 0 6px 22px rgba(0,0,0,.5); }
+  .card.locked { opacity:.75; }
+  .card h3 { font-size:18px; color:#fff; margin-bottom:2px; }
+  .card .cls { color:#9fc0ee; font-size:12px; letter-spacing:1px; margin-bottom:8px; }
+  .stat { display:flex; justify-content:space-between; font-size:12.5px; color:#c9dbf5; margin:2px 0; }
+  .stat i { font-style:normal; color:#8fa8cc; }
+  .bar { height:6px; background:#13233f; border-radius:3px; overflow:hidden; margin:1px 0 5px; }
+  .bar > div { height:100%; background:linear-gradient(90deg,#4da3ff,#7be495); }
+  .upg-row { display:flex; align-items:center; justify-content:space-between; gap:10px;
+    background:rgba(23,42,78,.7); border:1px solid #2c4a76; border-radius:10px; padding:9px 14px; margin:6px 0; text-align:left; }
+  .upg-row .nm { font-weight:700; font-size:14.5px; }
+  .upg-row .ds { font-size:12px; color:#9fc0ee; }
+  .pips { color:#ffd75e; letter-spacing:2px; font-size:13px; }
+
+  /* ---------- briefing / results ---------- */
+  .brief-grid { display:grid; grid-template-columns:1fr 1fr; gap:6px 26px; text-align:left; margin:10px auto 16px; max-width:560px; font-size:15px; }
+  .brief-grid i { font-style:normal; color:#8fa8cc; }
+  .pay-table { margin:10px auto; max-width:460px; width:100%; font-size:15.5px; }
+  .pay-table .row { display:flex; justify-content:space-between; padding:5px 4px; border-bottom:1px dashed #33507e; }
+  .pay-table .row.total { border-bottom:none; border-top:2px solid #ffd75e; font-size:19px; font-weight:800; color:#ffd75e; margin-top:4px; }
+  .stars { font-size:44px; letter-spacing:8px; color:#ffd75e; text-shadow:0 2px 14px rgba(255,190,40,.5); margin:4px 0; }
+  .stars .off { color:#33486e; text-shadow:none; }
+  .routelist { text-align:left; max-width:600px; margin:0 auto 14px; }
+  .routelist .r { display:flex; justify-content:space-between; padding:6px 8px; border-bottom:1px solid #22385e; font-size:14.5px; }
+  .routelist .r.done { color:#a9e8bd; }
+  .routelist .r.next { color:#ffd75e; font-weight:700; }
+  .routelist .r.lock { color:#5f759c; }
+
+  /* ---------- flight HUD (DOM top bar for messages) ---------- */
+  #msg { position:absolute; top:16%; left:0; right:0; text-align:center; z-index:5; pointer-events:none;
+    font-size:30px; font-weight:800; letter-spacing:3px; color:#fff; text-shadow:0 2px 10px rgba(0,0,0,.8); display:none; }
+  #msg.warn { color:#ff5d5d; }
+  #hint { position:absolute; bottom:10px; left:0; right:0; text-align:center; z-index:5; pointer-events:none;
+    font-size:13px; color:rgba(255,255,255,.85); text-shadow:0 1px 4px rgba(0,0,0,.9); display:none; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game"></canvas>
+  <div id="msg"></div>
+  <div id="hint">W/S or ↑/↓ pitch &nbsp;•&nbsp; A/D or ←/→ throttle &nbsp;•&nbsp; SHIFT boost-throttle &nbsp;•&nbsp; G landing gear &nbsp;•&nbsp; B brake &nbsp;•&nbsp; M mute &nbsp;•&nbsp; P pause &nbsp;•&nbsp; ESC hangar</div>
+
+  <!-- TITLE -->
+  <div class="screen on" id="scr-title">
+    <h1 class="logo">SKYLINE COURIER: SEVEN SKIES</h1>
+    <div class="tagline">CAREER CARGO FLIGHT &nbsp;•&nbsp; 7 ROUTES &nbsp;•&nbsp; 3 AIRCRAFT &nbsp;•&nbsp; ONE SKY</div>
+    <div>
+      <button class="btn gold" id="btn-career">▶ &nbsp;CAREER MODE</button>
+      <button class="btn" id="btn-free">FREE FLIGHT (ENDLESS)</button>
+    </div>
+    <div class="controls-grid">
+      <b>W / ↑</b><span>Pitch up (climb)</span>
+      <b>S / ↓</b><span>Pitch down (descend)</span>
+      <b>A / D &nbsp;←/→</b><span>Throttle down / up</span>
+      <b>G</b><span>Toggle landing gear</span>
+      <b>B</b><span>Wheel brake (on ground)</span>
+      <b>M</b><span>Mute &nbsp;•&nbsp; <b style="color:#ffd75e">P</b> pause &nbsp;•&nbsp; <b style="color:#ffd75e">ESC</b> quit to hangar</span>
+    </div>
+    <div class="muted" id="title-save"></div>
+    <div class="muted" style="margin-top:6px">Take off, haul the cargo, grease the landing. Soft touchdowns pay — bent metal doesn't.</div>
+  </div>
+
+  <!-- HANGAR -->
+  <div class="screen" id="scr-hangar">
+    <div class="panel">
+      <h2 class="ptitle">✈ HANGAR &nbsp;—&nbsp; Balance: <span class="money" id="hg-money">$0</span></h2>
+      <div class="muted" style="margin-bottom:8px">AIRCRAFT — click to select, buy the next one when you can afford it</div>
+      <div class="cards" id="hg-planes"></div>
+      <div class="muted" style="margin-bottom:4px">UPGRADES — apply to your whole fleet</div>
+      <div id="hg-upgrades"></div>
+      <div style="margin-top:16px">
+        <button class="btn gold" id="btn-to-brief">ROUTE BRIEFING →</button>
+        <button class="btn" id="btn-hangar-title">TITLE</button>
+        <button class="btn" id="btn-reset">RESET CAREER</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BRIEFING -->
+  <div class="screen" id="scr-brief">
+    <div class="panel">
+      <h2 class="ptitle" id="bf-title">ROUTE 1</h2>
+      <div class="routelist" id="bf-routelist"></div>
+      <div class="brief-grid" id="bf-grid"></div>
+      <div class="muted" id="bf-plane"></div>
+      <div style="margin-top:14px">
+        <button class="btn gold" id="btn-fly">🛫 &nbsp;START ENGINES — FLY!</button>
+        <button class="btn" id="btn-brief-hangar">← HANGAR</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RESULTS -->
+  <div class="screen" id="scr-results">
+    <div class="panel">
+      <h2 class="ptitle" id="rs-title">DELIVERY COMPLETE</h2>
+      <div class="stars" id="rs-stars"></div>
+      <div id="rs-verdict" style="font-size:16px; margin-bottom:6px"></div>
+      <div class="pay-table" id="rs-pay"></div>
+      <div style="margin-top:14px">
+        <button class="btn gold" id="btn-rs-next">CONTINUE →</button>
+        <button class="btn" id="btn-rs-retry">REFLY ROUTE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CAREER COMPLETE -->
+  <div class="screen" id="scr-complete">
+    <div class="panel">
+      <h2 class="ptitle">🏆 SKYLINE LEGEND!</h2>
+      <div style="font-size:16px; line-height:1.6">You flew every route on the board — calm dawns, crosswinds,<br>
+      storms, night runs and the mountain pass — and the cargo always arrived.</div>
+      <div class="stars" id="cc-stars"></div>
+      <div id="cc-stats" style="font-size:15.5px; line-height:1.7"></div>
+      <div style="margin-top:14px">
+        <button class="btn gold" id="btn-cc-hangar">BACK TO HANGAR</button>
+        <button class="btn" id="btn-cc-free">FREE FLIGHT</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ================================================================
+   SKYLINE COURIER — career cargo flight game (single file, no assets)
+   ================================================================ */
+const cvs = document.getElementById('game');
+const ctx = cvs.getContext('2d');
+let VW = 0, VH = 0; // viewport size in px
+function resize(){ VW = cvs.width = window.innerWidth; VH = cvs.height = window.innerHeight; }
+window.addEventListener('resize', resize); resize();
+
+const clamp = (v,a,b)=> v<a?a : v>b?b : v;
+const lerp  = (a,b,t)=> a+(b-a)*t;
+const rand  = (a,b)=> a + Math.random()*(b-a);
+const TAU = Math.PI*2;
+
+/* ---------------- AUDIO (WebAudio, synthesized, starts on first gesture) ---------------- */
+const AudioSys = {
+  ac:null, engineOsc:null, engineOsc2:null, engineGain:null, engineFilter:null,
+  windSrc:null, windGain:null, windFilter:null, muted:false, started:false,
+  init(){
+    if (this.started) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      this.ac = new AC();
+      // engine: two detuned saws through a lowpass, gain follows throttle
+      this.engineOsc = this.ac.createOscillator(); this.engineOsc.type='sawtooth'; this.engineOsc.frequency.value=55;
+      this.engineOsc2 = this.ac.createOscillator(); this.engineOsc2.type='square'; this.engineOsc2.frequency.value=28;
+      this.engineFilter = this.ac.createBiquadFilter(); this.engineFilter.type='lowpass'; this.engineFilter.frequency.value=320; this.engineFilter.Q.value=2;
+      this.engineGain = this.ac.createGain(); this.engineGain.gain.value=0;
+      const g2 = this.ac.createGain(); g2.gain.value=0.5;
+      this.engineOsc.connect(this.engineFilter); this.engineOsc2.connect(g2); g2.connect(this.engineFilter);
+      this.engineFilter.connect(this.engineGain); this.engineGain.connect(this.ac.destination);
+      this.engineOsc.start(); this.engineOsc2.start();
+      // wind: looped noise buffer through bandpass, gain follows airspeed
+      const len = this.ac.sampleRate * 2, buf = this.ac.createBuffer(1, len, this.ac.sampleRate);
+      const d = buf.getChannelData(0); for (let i=0;i<len;i++) d[i] = Math.random()*2-1;
+      this.windSrc = this.ac.createBufferSource(); this.windSrc.buffer=buf; this.windSrc.loop=true;
+      this.windFilter = this.ac.createBiquadFilter(); this.windFilter.type='bandpass'; this.windFilter.frequency.value=600; this.windFilter.Q.value=0.6;
+      this.windGain = this.ac.createGain(); this.windGain.gain.value=0;
+      this.windSrc.connect(this.windFilter); this.windFilter.connect(this.windGain); this.windGain.connect(this.ac.destination);
+      this.windSrc.start();
+      this.started = true;
+    } catch(e){ /* audio unavailable — game stays silent */ }
+  },
+  update(throttle, speed, flying){
+    if (!this.started || !this.ac) return;
+    const t = this.ac.currentTime, m = this.muted ? 0 : 1;
+    const rpm = 40 + throttle*95 + speed*0.25;
+    this.engineOsc.frequency.setTargetAtTime(rpm, t, 0.08);
+    this.engineOsc2.frequency.setTargetAtTime(rpm*0.5, t, 0.08);
+    this.engineFilter.frequency.setTargetAtTime(240 + throttle*900, t, 0.1);
+    this.engineGain.gain.setTargetAtTime((flying? 0.015 + throttle*0.075 : 0) * m, t, 0.1);
+    this.windFilter.frequency.setTargetAtTime(300 + speed*14, t, 0.15);
+    this.windGain.gain.setTargetAtTime(clamp(speed/160,0,1) * 0.06 * m, t, 0.15);
+  },
+  stop(){ if (this.started && this.ac){ const t=this.ac.currentTime;
+    this.engineGain.gain.setTargetAtTime(0,t,0.05); this.windGain.gain.setTargetAtTime(0,t,0.05); } },
+  toggleMute(){ this.muted = !this.muted; return this.muted; }
+};
+window.addEventListener('pointerdown', ()=>AudioSys.init(), { once:false });
+window.addEventListener('keydown',     ()=>AudioSys.init(), { once:false });
+
+/* ---------------- GAME DATA ---------------- */
+const PLANES = [
+  { id:'pup',   name:'Sky Pup',       cls:'SINGLE-ENGINE PROP', price:0,
+    maxSpeed:58, accel:7.5, stall:17, fuelCap:100, burn:1.15, climb:9,
+    handling:1.25, cargo:1.0, color:'#e8b23a', color2:'#b97e14', len:34, prop:true },
+  { id:'otter', name:'Turbo Otter',   cls:'TWIN TURBOPROP',     price:6500,
+    maxSpeed:86, accel:10.5, stall:21, fuelCap:150, burn:1.5, climb:12,
+    handling:1.0, cargo:1.6, color:'#4da3ff', color2:'#2b6cb8', len:44, prop:true },
+  { id:'jet',   name:'SkyJet 200',    cls:'BUSINESS JET',       price:18000,
+    maxSpeed:138, accel:14, stall:29, fuelCap:210, burn:2.3, climb:16,
+    handling:0.8, cargo:2.4, color:'#e8ecf4', color2:'#9aa7bd', len:52, prop:false },
+];
+const UPGRADES = [
+  { id:'engine', name:'Engine Tuning',   desc:'+12% top speed & climb per level', max:3, costs:[900,1800,3200] },
+  { id:'tank',   name:'Aux Fuel Tank',   desc:'+30% fuel capacity per level',    max:3, costs:[700,1400,2600] },
+  { id:'gear',   name:'Reinforced Gear', desc:'Tolerates harder touchdowns',     max:3, costs:[800,1600,3000] },
+  { id:'pad',    name:'Cargo Padding',   desc:'Cargo takes 25% less damage / level', max:3, costs:[600,1200,2200] },
+];
+/* Routes: dist in metres. wind: + = tailwind, - = headwind. cross = crosswind strength.
+   rings: number of bonus target rings placed along the route. */
+const ROUTES = [
+  { name:'Dawn Delivery',   from:'Meadowbrook', to:'Port Azure',   dist:4200,  wind:2,  cross:0, gust:0, tod:'dawn',  vis:1,   terrain:'hills',    base:900,  rings:0, brief:'A gentle first hop over green hills. Learn the ropes.' },
+  { name:'Harbour Run',     from:'Port Azure',  to:'Gull Bay',     dist:6500,  wind:0,  cross:5, gust:0, tod:'day',   vis:1,   terrain:'ocean',    base:1300, rings:3, brief:'Crosswind off the sea. Thread the 3 bonus rings for extra cash.' },
+  { name:'Headwind Haul',   from:'Gull Bay',    to:'Dust Flats',   dist:8500,  wind:-11,cross:2, gust:0, tod:'day',   vis:1,   terrain:'desert',   base:1750, rings:0, brief:'A stubborn headwind all the way. Watch your fuel gauge.' },
+  { name:'Storm Freight',   from:'Dust Flats',  to:'Cape Thunder', dist:9500,  wind:-4, cross:8, gust:1, tod:'storm', vis:0.8, terrain:'hills',    base:2400, rings:4, brief:'Thunderstorm! Turbulence will shake the cargo — fly smooth, chase the rings if you dare.' },
+  { name:'Night Owl',       from:'Cape Thunder',to:'Lumen City',   dist:11000, wind:3,  cross:3, gust:0, tod:'night', vis:0.85,terrain:'city',     base:2900, rings:4, brief:'A night run into the big city. Follow the runway lights.' },
+  { name:'Fog Bank',        from:'Lumen City',  to:'Mistral Field',dist:12500, wind:-6, cross:4, gust:0, tod:'fog',   vis:0.35,terrain:'hills',    base:3500, rings:0, brief:'Thick fog. Trust your instruments — altitude, speed, heading.' },
+  { name:'Mountain Pass',   from:'Mistral Field',to:'Skyline Peak',dist:15000, wind:-8, cross:9, gust:0.6,tod:'dusk',  vis:0.9, terrain:'mountains',base:4600, rings:5, brief:'The finale: high terrain, gusts and a short mountain strip. Bring your best plane.' },
+];
+
+/* ---------------- CAREER STATE (saved) ---------------- */
+const SAVE_KEY = 'skylineCourierSaveV1';
+let S = null;
+function defaultSave(){ return { money:600, owned:['pup'], plane:'pup',
+  upg:{ engine:0, tank:0, gear:0, pad:0 }, route:0, stars:{}, totalEarned:0, flights:0 }; }
+function loadSave(){ try { const r = localStorage.getItem(SAVE_KEY); if (r){ S = Object.assign(defaultSave(), JSON.parse(r)); return; } } catch(e){} S = defaultSave(); }
+function persist(){ try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch(e){} }
+loadSave();
+
+function planeDef(){ return PLANES.find(p=>p.id===S.plane); }
+function effPlane(){
+  const p = Object.assign({}, planeDef());
+  const e = 1 + 0.12*S.upg.engine;
+  p.maxSpeed *= e; p.accel *= e; p.climb *= e;
+  p.fuelCap  *= 1 + 0.30*S.upg.tank;
+  p.gearTol   = 3.2 + 0.9*S.upg.gear;          // m/s touchdown sink tolerated for "smooth"
+  p.padFactor = Math.pow(0.75, S.upg.pad);     // cargo damage multiplier
+  return p;
+}
+
+/* ---------------- SCREEN MANAGER ---------------- */
+const SCREENS = ['title','hangar','brief','results','complete'];
+function show(name){
+  for (const s of SCREENS) document.getElementById('scr-'+s).classList.toggle('on', s===name);
+  document.getElementById('hint').style.display = (name===null) ? 'block':'none';
+  if (name) hideMsg();
+  mode = name ? 'menu' : 'fly';
+}
+let mode = 'menu'; // 'menu' | 'fly'
+function showMsg(txt, warn, secs){
+  const m = document.getElementById('msg');
+  m.textContent = txt; m.className = warn? 'warn':''; m.style.display='block';
+  if (secs) setTimeout(()=>{ if (m.textContent===txt) m.style.display='none'; }, secs*1000);
+}
+function hideMsg(){ document.getElementById('msg').style.display='none'; }
+
+/* ================================================================
+   WORLD / TERRAIN
+   World coords: x = metres along route, y = altitude in metres (0 = sea level).
+   Departure runway: x in [0, RW]. Destination runway starts at route.dist.
+   ================================================================ */
+const RW = 320;                 // runway length (m)
+const PPM = 2.1;                // pixels per metre
+let F = null;                   // active flight state (built by startFlight)
+
+function hashNoise(x){ const s = Math.sin(x*0.0137)*43758.5453; return s - Math.floor(s); }
+function smoothNoise(x){ const i = Math.floor(x), f = x-i, u = f*f*(3-2*f);
+  return lerp(hashNoise(i), hashNoise(i+1), u); }
+
+/* raw terrain elevation before airport flattening */
+function rawTerrain(x, rt){
+  if (!rt) return 0;
+  switch(rt.terrain){
+    case 'hills':     return 26 + smoothNoise(x*0.0016)*46 + smoothNoise(x*0.006)*10;
+    case 'desert':    return 14 + smoothNoise(x*0.0012)*20 + smoothNoise(x*0.004)*8;
+    case 'ocean': {   const t = clamp((x-700)/900,0,1) * clamp((rt.dist+RW-x-400)/900,0,1);
+                      return lerp(20 + smoothNoise(x*0.002)*14, -16, t); }
+    case 'city':      return 16 + smoothNoise(x*0.0018)*22;
+    case 'mountains': return 55 + smoothNoise(x*0.0011)*112 + smoothNoise(x*0.0045)*30;
+    default:          return 18 + smoothNoise(x*0.002)*20;
+  }
+}
+/* flatten terrain to 0 near both runways */
+function terrainH(x){
+  if (!F) return 0;
+  if (F.free) { // endless: flat pads around periodic strips
+    const m = ((x % 6000) + 6000) % 6000;
+    const dPad = Math.min(Math.abs(m-300), Math.abs(m-6000+300-6000), Math.abs(m - (6000-300)));
+    const base = 24 + smoothNoise(x*0.0015)*40;
+    const k = clamp((Math.min(m, 6000-m) - 40) / 260, 0, 1); // 0 near a strip zone
+    const nearStrip = (m < 640 || m > 6000-640) ? 0 : 1;
+    return lerp(0, base, nearStrip ? clamp((Math.min(Math.abs(m-320),Math.abs(m-(6000-320)))-0)/300,0,1) : 0) * 1;
+  }
+  const rt = F.route;
+  let h = rawTerrain(x, rt);
+  const flatIn  = clamp((x - (RW + 260)) / 480, 0, 1);   // clear corridor after departure
+  const flatOut = clamp((rt.dist - 260 - x) / 480, 0, 1); // clear approach corridor before destination
+  return h * Math.min(flatIn, flatOut);
+}
+function isRunway(x){
+  if (!F) return false;
+  if (F.free){ const m = ((x % 6000)+6000)%6000; return m >= 20 && m <= 620; }
+  return (x >= 0 && x <= RW) || (x >= F.route.dist && x <= F.route.dist + RW);
+}
+
+/* ---------------- SKY & SCENERY ---------------- */
+const SKIES = {
+  dawn:  ['#2e4a7a','#7fa8c9','#f2c98a'], day: ['#3a7bd5','#87b5d9','#cfe8f7'],
+  dusk:  ['#2c2a55','#8a5a7a','#f79d5e'], night:['#050914','#0d1b33','#1d3355'],
+  storm: ['#232a38','#46536a','#6b7a90'], fog:  ['#5a6a7d','#8b9cae','#b9c6d2'],
+};
+function skyColors(){ return SKIES[F ? F.route.tod : 'day']; }
+
+function drawSky(){
+  const c = skyColors();
+  const g = ctx.createLinearGradient(0,0,0,VH);
+  g.addColorStop(0,c[0]); g.addColorStop(0.55,c[1]); g.addColorStop(1,c[2]);
+  ctx.fillStyle = g; ctx.fillRect(0,0,VW,VH);
+  const tod = F ? F.route.tod : 'day';
+  // sun / moon
+  const sx = VW*0.78 - (F? F.camX*0.02 % 60 : 0), sy = tod==='night' ? VH*0.16 : VH*0.2;
+  if (tod==='night'){
+    ctx.fillStyle='#e8ecf4'; ctx.beginPath(); ctx.arc(sx,sy,22,0,TAU); ctx.fill();
+    ctx.fillStyle='rgba(200,210,230,.5)'; ctx.beginPath(); ctx.arc(sx-8,sy-5,5,0,TAU); ctx.arc(sx+7,sy+8,4,0,TAU); ctx.fill();
+    // stars
+    ctx.fillStyle='rgba(255,255,255,.8)';
+    for (let i=0;i<70;i++){ const px=(hashNoise(i*7.3)*VW + (F?-F.camX*0.05:0))%VW, py=hashNoise(i*3.1)*VH*0.5;
+      ctx.fillRect((px+VW)%VW, py, 2, 2); }
+  } else if (tod!=='storm' && tod!=='fog'){
+    const sg = ctx.createRadialGradient(sx,sy,4,sx,sy,90);
+    sg.addColorStop(0,'rgba(255,244,190,.95)'); sg.addColorStop(0.25,'rgba(255,220,120,.55)'); sg.addColorStop(1,'rgba(255,220,120,0)');
+    ctx.fillStyle=sg; ctx.beginPath(); ctx.arc(sx,sy,90,0,TAU); ctx.fill();
+    ctx.fillStyle='#fff3b0'; ctx.beginPath(); ctx.arc(sx,sy,24,0,TAU); ctx.fill();
+  }
+}
+/* parallax silhouette ridge */
+function drawRidge(par, baseY, amp, seed, color){
+  ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(0,VH);
+  for (let px=0; px<=VW; px+=14){
+    const wx = (F? F.camX:0)*par + px/PPM;
+    const h = smoothNoise(wx*0.0016+seed)*amp + smoothNoise(wx*0.007+seed*2)*amp*0.3;
+    ctx.lineTo(px, baseY - h);
+  }
+  ctx.lineTo(VW,VH); ctx.closePath(); ctx.fill();
+}
+function drawSceneryBack(){
+  if (!F) return;
+  const tod = F.route.tod, dark = tod==='night';
+  const groundY = VH*0.86 + (F.camAlt||0)*PPM*0.45;
+  if (F.route.terrain==='ocean'){
+    drawRidge(0.25, groundY-70, 60, 31, dark?'#0e2038':'#5b84ad');
+  } else if (F.route.terrain==='mountains'){
+    drawRidge(0.2, groundY-40, 190, 47, dark?'#101d31':'#5f7699');
+    drawRidge(0.45, groundY-20, 130, 91, dark?'#16283f':'#748dab');
+  } else if (F.route.terrain==='city'){
+    drawRidge(0.3, groundY-30, 70, 63, dark?'#0d1a2c':'#6d8cae');
+    // distant skyline blocks
+    ctx.fillStyle = dark? '#122540' : '#7e9cbd';
+    for (let px=-40; px<VW+40; px+=46){
+      const wx = F.camX*0.5 + px/PPM, idx = Math.floor(wx/22);
+      const bh = 40 + hashNoise(idx*1.7)*110;
+      ctx.fillRect(px, groundY-bh, 38, bh);
+      if (dark){ ctx.fillStyle='#ffd75e';
+        for (let wy=0; wy<bh-12; wy+=13) for (let wxp=6; wxp<32; wxp+=11)
+          if (hashNoise(idx*13+wy*7+wxp)>0.55) ctx.fillRect(px+wxp, groundY-bh+6+wy, 5, 7);
+        ctx.fillStyle='#122540'; }
+    }
+  } else {
+    drawRidge(0.3, groundY-46, 84, 23, dark?'#0e2038':'#6990b5');
+    drawRidge(0.55, groundY-24, 54, 57, dark?'#142a44':'#7ea3c4');
+  }
+}
+/* clouds: world-anchored blobs drifting with the wind */
+function drawClouds(front){
+  if (!F) return;
+  const tod = F.route.tod;
+  const baseA = tod==='night'? 0.16 : tod==='storm'? 0.85 : tod==='fog'? 0.5 : 0.75;
+  ctx.fillStyle = tod==='storm' ? `rgba(52,60,76,${baseA})` : `rgba(255,255,255,${baseA})`;
+  for (const cl of F.clouds){
+    if ((cl.y > 150) === !!front) continue;
+    const sx = (cl.x - F.camX)*PPM + VW*0.32, sy = VH*0.86 - cl.y*PPM;
+    if (sx < -260 || sx > VW+260) continue;
+    ctx.beginPath();
+    ctx.ellipse(sx, sy, cl.r, cl.r*0.42, 0, 0, TAU);
+    ctx.ellipse(sx-cl.r*0.55, sy+cl.r*0.1, cl.r*0.62, cl.r*0.3, 0, 0, TAU);
+    ctx.ellipse(sx+cl.r*0.55, sy+cl.r*0.08, cl.r*0.66, cl.r*0.32, 0, 0, TAU);
+    ctx.fill();
+  }
+}
+/* birds */
+function drawBirds(t){
+  if (!F || F.route.tod==='night' || F.route.tod==='storm') return;
+  ctx.strokeStyle='rgba(30,40,60,.75)'; ctx.lineWidth=2; ctx.beginPath();
+  for (const b of F.birds){
+    const sx=(b.x - F.camX)*PPM + VW*0.32, sy=VH*0.86 - b.y*PPM;
+    if (sx<-30||sx>VW+30) continue;
+    const f = Math.sin(t*9 + b.ph)*5;
+    ctx.moveTo(sx-8, sy-f); ctx.quadraticCurveTo(sx-3, sy+2, sx, sy);
+    ctx.quadraticCurveTo(sx+3, sy+2, sx+8, sy-f);
+  }
+  ctx.stroke();
+}
+
+/* ---------------- GROUND, RUNWAYS, AIRPORTS ---------------- */
+function w2sX(wx){ return (wx - F.camX)*PPM + VW*0.32; }
+function w2sY(wy){ return VH*0.86 - (wy - (F? F.camAlt:0))*PPM; }
+
+function drawGround(){
+  const tod = F.route.tod, terr = F.route.terrain;
+  const dark = tod==='night';
+  const gCol = terr==='desert' ? (dark?'#4a3a22':'#c9a45c') :
+               terr==='mountains' ? (dark?'#1c2b26':'#5d7263') :
+               (dark?'#12291a':'#4e9b4e');
+  // terrain polygon
+  ctx.fillStyle = gCol; ctx.beginPath(); ctx.moveTo(-4, VH+4);
+  for (let px=-4; px<=VW+4; px+=8){
+    const wx = F.camX + (px - VW*0.32)/PPM;
+    ctx.lineTo(px, w2sY(terrainH(wx)));
+  }
+  ctx.lineTo(VW+4, VH+4); ctx.closePath(); ctx.fill();
+  // ocean water where terrain dips below sea level
+  if (terr==='ocean'){
+    ctx.fillStyle = dark? 'rgba(16,52,96,.92)' : 'rgba(38,110,180,.88)';
+    ctx.beginPath(); let started=false;
+    for (let px=-4; px<=VW+4; px+=8){
+      const wx = F.camX + (px - VW*0.32)/PPM, h = terrainH(wx);
+      if (h < 1){ const sy = w2sY(0); if(!started){ ctx.moveTo(px,VH+4); started=true; } ctx.lineTo(px, sy); }
+      else if (started){ ctx.lineTo(px, VH+4); started=false; }
+    }
+    ctx.lineTo(VW+4, VH+4); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle='rgba(255,255,255,.35)'; ctx.lineWidth=1.5; ctx.beginPath();
+    for (let px=0; px<VW; px+=26){ const wx=F.camX+(px-VW*0.32)/PPM;
+      if (terrainH(wx)<1){ const sy=w2sY(0)+Math.sin(F.time*2+px*0.05)*1.5; ctx.moveTo(px,sy); ctx.lineTo(px+14,sy); } }
+    ctx.stroke();
+  }
+  // city buildings sitting on the ground (mid-route + destination sprawl)
+  if (terr==='city'){
+    for (let px=-30; px<VW+30; px+=34){
+      const wx = F.camX + (px - VW*0.32)/PPM;
+      if (isRunway(wx)) continue;
+      const idx = Math.floor(wx/16), bh = 26 + hashNoise(idx*2.3)*90;
+      const gy = w2sY(terrainH(wx));
+      ctx.fillStyle = dark? '#0d1830' : '#5d7ea3';
+      ctx.fillRect(px, gy-bh, 28, bh);
+      ctx.fillStyle = dark? '#ffd75e' : 'rgba(255,255,255,.5)';
+      for (let wy=6; wy<bh-6; wy+=12) for (let wxp=5; wxp<24; wxp+=9)
+        if (hashNoise(idx*31+wy*3+wxp) > (dark?0.45:0.7)) ctx.fillRect(px+wxp, gy-bh+wy, 4.5, 6);
+    }
+  }
+  // runways
+  drawRunway(0); drawRunway(F.free? Math.floor((F.camX+900)/6000)*6000 + 20 - 6000 + 6000 : F.route.dist);
+  if (F.free){ const base = Math.floor(F.camX/6000)*6000; drawRunway(base+20-6000); drawRunway(base+20); drawRunway(base+6020); }
+}
+function drawRunway(rx){
+  const x0 = w2sX(rx), x1 = w2sX(rx+ (F.free?600:RW));
+  if (x1 < -80 || x0 > VW+80) return;
+  const y = w2sY(0), tod = F.route.tod;
+  ctx.fillStyle = '#33383f'; ctx.fillRect(x0, y-3, x1-x0, 10);
+  ctx.fillStyle = '#454b54'; ctx.fillRect(x0, y-3, x1-x0, 3);
+  // threshold stripes + centreline
+  ctx.fillStyle = '#e8ecf4';
+  for (let i=0;i<4;i++) ctx.fillRect(x0+6+i*((x1-x0)*0.03), y-2, (x1-x0)*0.018, 6);
+  for (let x=x0+40; x<x1-30; x+=34) ctx.fillRect(x, y+1.5, 18, 2.4);
+  // touchdown zone markers (the money zone)
+  ctx.fillStyle='rgba(255,215,94,.85)';
+  ctx.fillRect(x0+(x1-x0)*0.22, y-2.6, 3, 7); ctx.fillRect(x0+(x1-x0)*0.45, y-2.6, 3, 7);
+  // edge lights
+  const night = tod==='night'||tod==='dusk'||tod==='storm'||tod==='fog';
+  for (let x=x0+8; x<x1; x+=42){
+    ctx.fillStyle = night? '#7be495' : 'rgba(255,255,255,.55)';
+    ctx.beginPath(); ctx.arc(x, y-5, night?2.6:1.8, 0, TAU); ctx.fill();
+    if (night){ ctx.fillStyle='rgba(123,228,149,.18)'; ctx.beginPath(); ctx.arc(x,y-5,7,0,TAU); ctx.fill(); }
+  }
+  // windsock
+  const wxp = x0 + 26, wind = F.route.wind + F.route.cross;
+  ctx.strokeStyle = tod==='night'? '#8fa8cc':'#5a4632'; ctx.lineWidth=3;
+  ctx.beginPath(); ctx.moveTo(wxp, y); ctx.lineTo(wxp, y-34); ctx.stroke();
+  const sockLen = clamp(10 + Math.abs(wind)*1.6, 10, 30), dir = wind>=0?1:-1, flap = Math.sin(F.time*7)*2.5;
+  ctx.fillStyle='#ff8c42';
+  ctx.beginPath(); ctx.moveTo(wxp, y-34); ctx.lineTo(wxp + dir*sockLen, y-31+flap); ctx.lineTo(wxp, y-27); ctx.closePath(); ctx.fill();
+  // airport hut + tower at destination end
+  if (!F.free && Math.abs(rx - F.route.dist) < 2 || (F.free && true)){
+    const bx = x1 + 30;
+    ctx.fillStyle = tod==='night'? '#0d1830':'#7a6a55'; ctx.fillRect(bx, y-26, 46, 26);
+    ctx.fillStyle = tod==='night'? '#0a1424':'#63543f'; ctx.fillRect(bx+54, y-58, 14, 58);
+    ctx.fillStyle = '#bfe0ff'; ctx.fillRect(bx+52, y-58, 18, 10);
+    if (tod==='night'){ ctx.fillStyle='#ffd75e'; ctx.fillRect(bx+6,y-18,7,8); ctx.fillRect(bx+22,y-18,7,8);
+      // rotating beacon
+      const ba = (F.time*1.4)%TAU;
+      ctx.fillStyle='rgba(255,80,80,.9)'; ctx.beginPath(); ctx.arc(bx+61, y-63, 3, 0, TAU); ctx.fill();
+      ctx.strokeStyle='rgba(255,80,80,.25)'; ctx.beginPath(); ctx.moveTo(bx+61,y-63);
+      ctx.lineTo(bx+61+Math.cos(ba)*36, y-63+Math.sin(ba)*10); ctx.stroke(); }
+  }
+}
+
+/* ---------------- THE PLANE ---------------- */
+function drawPlane(){
+  const P = F.plane, p = F.def, sx = w2sX(P.x), sy = w2sY(P.y);
+  const L = p.len*2.3, H = L*0.30;
+  ctx.save(); ctx.translate(sx, sy); ctx.rotate(P.pitch);
+  // tail
+  ctx.fillStyle = p.color2;
+  ctx.beginPath(); ctx.moveTo(-L*0.32, -H*0.2); ctx.lineTo(-L*0.5, -H*1.05); ctx.lineTo(-L*0.36, -H*1.05); ctx.lineTo(-L*0.18, -H*0.25); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-L*0.34, H*0.05); ctx.lineTo(-L*0.52, H*0.34); ctx.lineTo(-L*0.30, H*0.36); ctx.closePath(); ctx.fill();
+  // fuselage
+  const fg = ctx.createLinearGradient(0,-H*0.6,0,H*0.6);
+  fg.addColorStop(0,'#ffffff'); fg.addColorStop(0.25,p.color); fg.addColorStop(1,p.color2);
+  ctx.fillStyle = fg;
+  ctx.beginPath();
+  ctx.moveTo(-L*0.5, 0);
+  ctx.quadraticCurveTo(-L*0.52, -H*0.55, -L*0.2, -H*0.52);
+  ctx.lineTo(L*0.22, -H*0.5);
+  ctx.quadraticCurveTo(L*0.5, -H*0.42, L*0.52, 0);
+  ctx.quadraticCurveTo(L*0.5, H*0.4, L*0.2, H*0.46);
+  ctx.lineTo(-L*0.2, H*0.46);
+  ctx.quadraticCurveTo(-L*0.52, H*0.5, -L*0.5, 0);
+  ctx.fill();
+  // stripe + windows
+  ctx.fillStyle='rgba(20,40,80,.85)';
+  ctx.fillRect(-L*0.05, -H*0.34, L*0.34, H*0.2);
+  ctx.fillStyle='#bfe0ff';
+  for (let i=0;i<Math.floor(L/16);i++) ctx.fillRect(-L*0.02 + i*15, -H*0.30, 8, H*0.13);
+  // cockpit
+  ctx.fillStyle='#173a5e';
+  ctx.beginPath(); ctx.moveTo(L*0.30,-H*0.36); ctx.lineTo(L*0.47,-H*0.1); ctx.lineTo(L*0.31,-H*0.08); ctx.closePath(); ctx.fill();
+  ctx.fillStyle='rgba(160,210,255,.8)';
+  ctx.beginPath(); ctx.moveTo(L*0.33,-H*0.32); ctx.lineTo(L*0.44,-H*0.13); ctx.lineTo(L*0.34,-H*0.12); ctx.closePath(); ctx.fill();
+  // wing
+  ctx.fillStyle = p.color2;
+  ctx.beginPath(); ctx.moveTo(-L*0.08, H*0.18); ctx.lineTo(L*0.16, H*0.2); ctx.lineTo(L*0.30, H*0.52); ctx.lineTo(L*0.02, H*0.5); ctx.closePath(); ctx.fill();
+  // engine nacelle / nose
+  ctx.fillStyle = p.color2; ctx.fillRect(L*0.36, -H*0.06, L*0.14, H*0.3);
+  // prop (spinning disc + blades)
+  if (p.prop){
+    const spin = P.onGround && P.throttle<0.03 ? 0.4 : F.time*46;
+    ctx.save(); ctx.translate(L*0.53, H*0.08); ctx.rotate(spin);
+    ctx.fillStyle='rgba(30,30,36,.9)';
+    ctx.fillRect(-1.6, -H*0.62, 3.2, H*1.24);
+    ctx.restore();
+    ctx.fillStyle='rgba(200,210,225,.16)';
+    ctx.beginPath(); ctx.ellipse(L*0.53, H*0.08, 3.4, H*0.66, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle='#22242c'; ctx.beginPath(); ctx.arc(L*0.53, H*0.08, 4, 0, TAU); ctx.fill();
+  } else {
+    // jet intake glow with throttle
+    ctx.fillStyle = `rgba(255,${140+Math.floor(P.throttle*80)},60,${0.35+P.throttle*0.55})`;
+    ctx.beginPath(); ctx.ellipse(-L*0.06, H*0.3, 7+P.throttle*8, 3.4, 0, 0, TAU); ctx.fill();
+  }
+  // landing gear
+  if (P.gearDown){
+    ctx.strokeStyle='#22242c'; ctx.lineWidth=3.4;
+    ctx.beginPath(); ctx.moveTo(L*0.14, H*0.42); ctx.lineTo(L*0.17, H*0.86); ctx.moveTo(-L*0.3, H*0.42); ctx.lineTo(-L*0.32, H*0.86); ctx.stroke();
+    ctx.fillStyle='#14161c';
+    ctx.beginPath(); ctx.arc(L*0.17, H*0.92, 6.4, 0, TAU); ctx.arc(-L*0.32, H*0.92, 6.4, 0, TAU); ctx.fill();
+    ctx.fillStyle='#5a6270';
+    ctx.beginPath(); ctx.arc(L*0.17, H*0.92, 2.4, 0, TAU); ctx.arc(-L*0.32, H*0.92, 2.4, 0, TAU); ctx.fill();
+  }
+  // nav lights (blinking beacon)
+  if (Math.sin(F.time*6) > 0.2){ ctx.fillStyle='#ff4444'; ctx.beginPath(); ctx.arc(-L*0.1,-H*0.55,3,0,TAU); ctx.fill(); }
+  ctx.fillStyle='#7be495'; ctx.beginPath(); ctx.arc(L*0.3, H*0.52, 2.4, 0, TAU); ctx.fill();
+  ctx.restore();
+  // stall buffet shake is applied via camera; vapour trail handled by particles
+}
+
+/* ================================================================
+   FLIGHT — state, input, physics
+   ================================================================ */
+const keys = {};
+window.addEventListener('keydown', e=>{
+  keys[e.code] = true;
+  if (mode==='fly'){
+    if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
+    if (e.code==='KeyG' && !e.repeat) toggleGear();
+    if (e.code==='KeyM' && !e.repeat) showMsg(AudioSys.toggleMute()? 'SOUND OFF':'SOUND ON', false, 1.2);
+    if (e.code==='KeyP' && !e.repeat) togglePause();
+    if (e.code==='Escape') endFlightToHangar();
+  }
+});
+window.addEventListener('keyup', e=>{ keys[e.code]=false; });
+/* mouse: hold left half = throttle down, right half = throttle up; move mouse Y = pitch target */
+let mouseDown=false, mouseX=0, mouseY=0;
+cvs.addEventListener('pointerdown', e=>{ mouseDown=true; mouseX=e.clientX; mouseY=e.clientY; });
+window.addEventListener('pointerup', ()=>{ mouseDown=false; });
+cvs.addEventListener('pointermove', e=>{ mouseX=e.clientX; mouseY=e.clientY; });
+cvs.addEventListener('dblclick', ()=>{ if (mode==='fly') toggleGear(); });
+
+function toggleGear(){
+  if (!F || F.over) return;
+  const P = F.plane;
+  P.gearDown = !P.gearDown;
+  showMsg(P.gearDown? 'GEAR DOWN':'GEAR UP', !P.gearDown && P.y - terrainH(P.x) < 60, 1.1);
+  spawnPuffs(2);
+}
+function togglePause(){
+  if (!F) return;
+  F.paused = !F.paused;
+  showMsg(F.paused? '❚❚ PAUSED':'', false, F.paused? 9999:0.1);
+  if (!F.paused) hideMsg();
+}
+
+function makeFlight(route, free){
+  const def = effPlane();
+  const rt = free ? { name:'Free Flight', dist:60000, wind:rand(-4,6), cross:rand(0,5), gust:0.2,
+                      tod:['dawn','day','dusk','night'][Math.floor(rand(0,4))], vis:1,
+                      terrain:['hills','ocean','city','mountains','desert'][Math.floor(rand(0,5))], base:0, rings:5 }
+                  : route;
+  const st = {
+    route: rt, free: !!free, def, time:0, flightTime:0, paused:false, over:false,
+    camX: -80, camAlt:0, shake:0, cargo:100, earned:0, ringsHit:0,
+    fuel: def.fuelCap, score:0, tookOff:false, fuelWarned:false, landingQuality:null, landingSink:0,
+    plane:{ x:60, y:1.2, speed:0, pitch:0, vy:0, throttle:0, gearDown:true,
+            onGround:true, airborne:false, stopped:false },
+    clouds:[], birds:[], particles:[], rings:[], gustV:0, msgCd:0,
+  };
+  // clouds spread along the route at two altitude bands
+  const span = free? 9000 : rt.dist + 1600;
+  for (let i=0;i<70;i++) st.clouds.push({ x: rand(-400, span), y: rand(90, 330), r: rand(26, 74) });
+  for (let i=0;i<9;i++)  st.birds.push({ x: rand(600, span*0.8), y: rand(40,120), ph: rand(0,TAU) });
+  // bonus rings between the airports
+  const nr = rt.rings || 0;
+  for (let i=0;i<nr;i++){
+    const fx = (i+1)/(nr+1), ringSpan = free? 9000 : rt.dist;
+    st.rings.push({ x: 500 + fx*(ringSpan-700), y: 70 + smoothNoise(i*3.7+ (free?9:rt.dist*0.001))*120 + 30, r:30, hit:false });
+  }
+  return st;
+}
+
+function spawnPuffs(n){
+  const P = F.plane;
+  for (let i=0;i<n;i++) F.particles.push({ x:P.x-14, y:P.y+rand(-1,1), vx:rand(-6,-2), vy:rand(0,2),
+    life:rand(.3,.8), t:0, size:rand(2,5), col:'200,205,215', world:true });
+}
+function spawnDust(n, hard){
+  const P = F.plane;
+  for (let i=0;i<n;i++) F.particles.push({ x:P.x+rand(-16,16), y:terrainH(P.x)+0.6, vx:rand(-9,9)-P.speed*0.14,
+    vy:rand(1, hard?9:4), life:rand(.4,1.1), t:0, size:rand(2.5, hard?8:5), col:'178,158,120', world:true });
+}
+function spawnExplosion(){
+  const P = F.plane;
+  for (let i=0;i<70;i++) F.particles.push({ x:P.x+rand(-8,8), y:P.y+rand(-2,2), vx:rand(-26,26), vy:rand(-6,30),
+    life:rand(.5,1.6), t:0, size:rand(3,10), col: i%3? '255,140,40':'90,90,100', world:true });
+  F.shake = 22;
+}
+function spawnSparkle(ring){
+  for (let i=0;i<22;i++){ const a=rand(0,TAU);
+    F.particles.push({ x:ring.x+Math.cos(a)*ring.r*0.4, y:ring.y+Math.sin(a)*ring.r*0.4,
+      vx:Math.cos(a)*rand(4,15), vy:Math.sin(a)*rand(4,15), life:rand(.4,.9), t:0, size:rand(2,4.5), col:'255,215,94', world:true }); }
+}
+
+function togglePauseGuard(){}
+
+/* ---------------- PHYSICS UPDATE ---------------- */
+function updateFlight(dt){
+  const P = F.plane, def = F.def, rt = F.route;
+  F.time += dt;
+  if (F.paused || F.over) { updateParticles(dt); return; }
+  F.flightTime += dt;
+
+  /* --- input --- */
+  const pitchRate = 0.85 * def.handling;
+  let pIn = 0;
+  if (keys['KeyW'] || keys['ArrowUp']) pIn += 1;
+  if (keys['KeyS'] || keys['ArrowDown']) pIn -= 1;
+  if (mouseDown) pIn += clamp((VH*0.45 - mouseY)/160, -1, 1);
+  if (keys['KeyA'] || keys['ArrowLeft'])  P.throttle = clamp(P.throttle - dt*0.55, 0, 1);
+  if (keys['KeyD'] || keys['ArrowRight']) P.throttle = clamp(P.throttle + dt*0.55, 0, 1);
+  if (keys['ShiftLeft'] || keys['ShiftRight']) P.throttle = clamp(P.throttle + dt*0.8, 0, 1);
+  if (F.fuel <= 0) P.throttle = 0;
+
+  const groundY = terrainH(P.x) + 1.2;
+  P.onGround = P.y <= groundY + 0.02 && P.vy <= 0.01;
+
+  /* --- pitch --- */
+  if (P.onGround){
+    // can only rotate once fast enough
+    const rot = P.speed > def.stall*1.02;
+    P.pitch = clamp(P.pitch + pIn*pitchRate*dt*(rot?1:0.25), 0, 0.42);
+    if (pIn < 0) P.pitch = Math.max(0, P.pitch + pIn*pitchRate*dt);
+  } else {
+    P.pitch = clamp(P.pitch + pIn*pitchRate*dt, -0.52, 0.46);
+    // stall: nose drops by itself
+    if (P.speed < def.stall) P.pitch -= (def.stall - P.speed)*0.028*dt*3.2;
+  }
+  P.pitch = clamp(P.pitch, -0.55, 0.48);
+
+  /* --- thrust / drag / speed --- */
+  const gearDrag = P.gearDown? 1 : 0.55;
+  const thrust = P.throttle * def.accel * clamp(1 - P.speed/(def.maxSpeed*1.22), 0, 1);
+  const drag = 0.0038 * P.speed * P.speed * gearDrag / Math.max(0.55, def.accel*0.12);
+  const grav = -5.4 * Math.sin(P.pitch) * (P.onGround? 0:1);
+  let acc = thrust - drag*0.14 - (P.onGround? 0 : 5.4*Math.sin(P.pitch)*0.62);
+  if (P.onGround){
+    acc = thrust - 0.9 - (keys['KeyB']? 6.5:0) - P.speed*0.012;
+    if (P.throttle===0 && P.speed<0.4 && !keys['KeyB']) P.speed = Math.max(0, P.speed - dt*1.4);
+    else P.speed = Math.max(0, P.speed + acc*dt);
+  } else {
+    P.speed = Math.max(6, P.speed + acc*dt);
+  }
+
+  /* --- vertical --- */
+  const stalled = !P.onGround && P.speed < def.stall;
+  let vy = P.speed * Math.sin(P.pitch) * 1.02;
+  if (stalled) vy -= (def.stall - P.speed) * 0.85;
+  vy = clamp(vy, -34, def.climb + 12);
+  // turbulence / gusts
+  F.gustV = lerp(F.gustV, (smoothNoise(F.time*0.7)-0.5) * 2 * rt.gust * 7, dt*1.6);
+  const crossShake = (!P.onGround && P.y - terrainH(P.x) < 55) ? Math.sin(F.time*2.3)*rt.cross*0.14 : 0;
+  if (!P.onGround) vy += F.gustV + crossShake;
+  P.vy = vy;
+
+  /* --- cargo damage from rough air & yanking the stick --- */
+  if (!P.onGround){
+    const rough = Math.abs(F.gustV)*0.55 + Math.abs(pIn)*0.35;
+    if (rough > 2.4) F.cargo = Math.max(0, F.cargo - (rough-2.4)*dt*2.4*def.padFactor);
+  }
+
+  /* --- move --- */
+  const vxg = P.speed*Math.cos(P.pitch) + (P.onGround? 0 : rt.wind);
+  const prevY = P.y, wasAir = P.airborne;
+  P.x += vxg * dt;
+  if (!P.onGround || vy > 0.2) P.y += vy * dt;
+  if (P.y > 620){ P.y = 620; }
+
+  /* --- fuel --- */
+  F.fuel = Math.max(0, F.fuel - def.burn * (0.22 + 0.78*P.throttle) * dt * 0.55);
+  if (F.fuel<=0 && !F.fuelWarned){ F.fuelWarned = true; showMsg('OUT OF FUEL — GLIDE!', true, 2.5); }
+
+  /* --- liftoff / touchdown transitions --- */
+  const gyNow = terrainH(P.x) + 1.2;
+  if (!P.airborne && P.y < gyNow) P.y = gyNow; // roll up slopes instead of sinking into them
+  if (!wasAir && P.y > gyNow + 0.4){ P.airborne = true; F.tookOff = true; }
+  if (wasAir && P.y <= gyNow + 0.02){
+    P.y = gyNow;
+    touchdown(vy);
+    P.airborne = false;
+  }
+  if (P.onGround && P.speed < 0.05 && P.throttle===0) P.pitch = Math.max(0, P.pitch - dt*0.4);
+
+  /* --- rings --- */
+  for (const r of F.rings){
+    if (r.hit || P.onGround) continue;
+    const dx = P.x - r.x, dy = P.y - r.y;
+    if (dx*dx + dy*dy < r.r*r.r){
+      r.hit = true; F.ringsHit++; F.earned += 120; spawnSparkle(r);
+      showMsg('◎ RING BONUS +$120', false, 1.2);
+    }
+  }
+
+  /* --- destination reached & stopped --- */
+  if (!F.free && P.onGround && P.speed < 0.3 && P.x > rt.dist + 30 && P.x < rt.dist + RW + 140 && F.tookOff){
+    finishFlight(true); // stopped at the destination airport (slight overrun onto the apron still counts)
+  }
+  if (F.free && P.onGround && P.speed < 0.3 && isRunway(P.x) && F.tookOff && P.x > 700){
+    F.score += 250; F.tookOff = false; showMsg('DELIVERY +$250 — TAKE OFF AGAIN WHEN READY', false, 2.2);
+  }
+  if (P.x < -60) P.x = -60;
+
+  /* --- particles, clouds drift, camera --- */
+  for (const cl of F.clouds){ cl.x += rt.wind*dt*0.7; if (cl.x > (F.free? F.camX+2400 : rt.dist+1800)) cl.x = F.camX - 600; }
+  for (const b of F.birds){ b.x += (4 + rt.wind)*dt; if (b.x - F.camX > 2600) { b.x = F.camX - 300; b.y = rand(40,120); } }
+  updateParticles(dt);
+  if (P.onGround && P.speed > 4 && Math.random()<0.5) spawnDust(1,false);
+  if (!P.onGround && P.throttle > 0.75 && Math.random()<0.35) spawnPuffs(1);
+  const targetCam = P.x - 40 + P.speed*1.1;
+  F.camX = lerp(F.camX, targetCam, 1 - Math.pow(0.0015, dt));
+  F.camAlt = lerp(F.camAlt, Math.max(0, P.y - 175), 1 - Math.pow(0.002, dt));
+  F.shake = Math.max(0, F.shake - dt*30);
+  if (stalled) F.shake = Math.max(F.shake, 2.2);
+  AudioSys.update(P.throttle, P.speed, true);
+}
+
+function updateParticles(dt){
+  for (const pt of F.particles){ pt.t += dt; pt.x += pt.vx*dt; pt.y += pt.vy*dt; pt.vy -= 3.5*dt; }
+  F.particles = F.particles.filter(pt=> pt.t < pt.life);
+}
+
+/* ---------------- TOUCHDOWN EVALUATION ---------------- */
+function touchdown(vyAt){
+  const P = F.plane, def = F.def, rt = F.route;
+  F.tookOff = F.tookOff || false;
+  const onRw = isRunway(P.x);
+  const inDest = !F.free && P.x >= rt.dist && P.x <= rt.dist + RW;
+  spawnDust(Math.abs(vyAt) > def.gearTol ? 26 : 12, Math.abs(vyAt) > def.gearTol);
+
+  if (!P.gearDown){ crash('BELLY LANDING — GEAR WAS UP'); return; }
+  if (!onRw){
+    if (vyAt < -6.5 || P.speed > def.stall*1.5){ crash('CRASHED OFF-RUNWAY'); return; }
+    // emergency field landing: survivable, but the contract fails
+    F.cargo = Math.max(0, F.cargo - 25);
+    showMsg('EMERGENCY FIELD LANDING!', true, 2);
+    if (!F.free){ failFlight('You put it down in a field short of ' + rt.to + '. The cargo never arrived.'); }
+    return;
+  }
+  const sink = -vyAt;
+  let quality;
+  if (sink <= def.gearTol*0.5) quality = 'PERFECT';
+  else if (sink <= def.gearTol) quality = 'SMOOTH';
+  else if (sink <= def.gearTol + 2.6) quality = 'HARD';
+  else { crash('GEAR COLLAPSED — TOO HARD'); return; }
+
+  // touchdown-zone check (destination runway only): money zone is 12%..55% down the strip
+  if (inDest){
+    const frac = (P.x - rt.dist)/RW;
+    if (frac > 0.62 && quality==='PERFECT') quality = 'SMOOTH';
+    F.landingQuality = quality;
+    F.landingSink = sink;
+    const dmg = quality==='HARD'? 22 : quality==='SMOOTH'? 4 : 0;
+    F.cargo = Math.max(0, F.cargo - dmg*def.padFactor);
+    if (quality==='HARD'){ F.shake = 13; showMsg('HARD LANDING!', true, 1.6); }
+    else showMsg(quality + ' LANDING — ROLL OUT & STOP', false, 1.6);
+  } else {
+    // touching back on the departure strip = aborted takeoff, just roll & try again
+    showMsg('BACK ON THE GROUND', false, 1.1);
+  }
+  if (P.speed > def.maxSpeed*0.92 && inDest){ /* hot arrival still counts if it stops */ }
+}
+
+function crash(why){
+  if (F.over) return;
+  spawnExplosion();
+  if (!F.free) failFlight(why);
+  else { F.over = true; F.crashWhy = why; const fl = F; setTimeout(()=>{ if (F===fl) showFreeResults(); }, 1400); }
+}
+function failFlight(why){
+  if (F.over) return;
+  F.over = true; F.failed = true; F.failWhy = why;
+  AudioSys.stop();
+  const fl = F;
+  setTimeout(()=>{ if (F===fl) showResults(); }, 1300);
+}
+
+/* ================================================================
+   RENDER WORLD + WEATHER
+   ================================================================ */
+function drawRings(){
+  for (const r of F.rings){
+    if (r.hit) continue;
+    const sx = w2sX(r.x), sy = w2sY(r.y);
+    if (sx < -70 || sx > VW+70) continue;
+    const pulse = 1 + Math.sin(F.time*4)*0.06, R = r.r*PPM*pulse;
+    ctx.strokeStyle='rgba(255,215,94,.95)'; ctx.lineWidth=5;
+    ctx.beginPath(); ctx.arc(sx, sy, R, 0, TAU); ctx.stroke();
+    ctx.strokeStyle='rgba(255,215,94,.30)'; ctx.lineWidth=13;
+    ctx.beginPath(); ctx.arc(sx, sy, R, 0, TAU); ctx.stroke();
+    ctx.fillStyle='#ffd75e'; ctx.font='bold 13px Arial'; ctx.textAlign='center';
+    ctx.fillText('BONUS', sx, sy - R - 8);
+  }
+  // pointer to next ring
+  const nxt = F.rings.find(r=>!r.hit && r.x > F.plane.x - 40);
+  if (nxt && !F.plane.onGround){
+    const sx = w2sX(nxt.x), sy = w2sY(nxt.y);
+    if (sx > VW-30 || sy < 30 || sy > VH-30){
+      const cx = clamp(sx, 40, VW-40), cy = clamp(sy, 90, VH-120);
+      ctx.fillStyle='rgba(255,215,94,.9)';
+      ctx.beginPath(); ctx.arc(cx, cy, 11, 0, TAU); ctx.fill();
+      ctx.fillStyle='#5a4300'; ctx.font='bold 12px Arial'; ctx.textAlign='center'; ctx.fillText('◎', cx, cy+4);
+    }
+  }
+}
+function drawParticles(){
+  for (const pt of F.particles){
+    const a = 1 - pt.t/pt.life;
+    const sx = pt.world? w2sX(pt.x) : pt.x, sy = pt.world? w2sY(pt.y) : pt.y;
+    ctx.fillStyle = `rgba(${pt.col},${a*0.85})`;
+    ctx.beginPath(); ctx.arc(sx, sy, pt.size*(1.6-a*0.6), 0, TAU); ctx.fill();
+  }
+}
+function drawWeather(){
+  const tod = F.route.tod;
+  if (tod==='storm'){
+    ctx.strokeStyle='rgba(200,220,255,.5)'; ctx.lineWidth=1.4; ctx.beginPath();
+    for (let i=0;i<70;i++){
+      const rx = (hashNoise(i*3.3)*VW + F.time*640*(0.5+hashNoise(i)) ) % VW;
+      const ry = (hashNoise(i*7.9)*VH + F.time*900*(0.6+hashNoise(i*2)) ) % VH;
+      ctx.moveTo(rx, ry); ctx.lineTo(rx-5, ry+16);
+    }
+    ctx.stroke();
+    if (Math.random() < 0.006){ ctx.fillStyle='rgba(255,255,255,.28)'; ctx.fillRect(0,0,VW,VH); }
+  }
+  if (tod==='fog'){
+    for (let i=0;i<5;i++){
+      const fy = VH*0.35 + i*VH*0.13, off = Math.sin(F.time*0.24+i*2)*46;
+      const g = ctx.createLinearGradient(0, fy-44, 0, fy+44);
+      g.addColorStop(0,'rgba(210,220,232,0)'); g.addColorStop(0.5,'rgba(210,220,232,.5)'); g.addColorStop(1,'rgba(210,220,232,0)');
+      ctx.fillStyle=g; ctx.fillRect(0, fy-44+off*0.2, VW, 88);
+    }
+    ctx.fillStyle='rgba(200,212,226,.20)'; ctx.fillRect(0,0,VW,VH);
+  }
+  if (tod==='night'){ ctx.fillStyle='rgba(4,8,24,.16)'; ctx.fillRect(0,0,VW,VH); }
+}
+
+/* ================================================================
+   HUD — lit instrument panel: ALT / SPD / HDG + compass strip
+   ================================================================ */
+function headingDeg(){
+  const P = F.plane;
+  if (P.onGround || P.speed < 3) return 90;
+  const vx = P.speed*Math.cos(P.pitch) + F.route.wind, vy = P.vy;
+  let h = 90 - Math.atan2(vy, vx)*180/Math.PI;
+  return ((h % 360)+360)%360;
+}
+function drawCompass(hdg){
+  const w = 340, x0 = VW/2 - w/2, y0 = 12;
+  ctx.fillStyle='rgba(8,14,28,.78)'; roundRect(x0, y0, w, 34, 8); ctx.fill();
+  ctx.strokeStyle='rgba(120,170,255,.5)'; ctx.lineWidth=1; roundRect(x0, y0, w, 34, 8); ctx.stroke();
+  ctx.save(); ctx.beginPath(); ctx.rect(x0+4, y0+2, w-8, 30); ctx.clip();
+  const names = {0:'N',45:'NE',90:'E',135:'SE',180:'S',225:'SW',270:'W',315:'NW'};
+  for (let d=-60; d<=60; d+=5){
+    let deg = Math.round((hdg + d)/5)*5; const off = (deg - hdg) * 3.4;
+    const dx = VW/2 + off; deg = ((deg%360)+360)%360;
+    ctx.fillStyle = deg%45===0? '#ffd75e':'rgba(200,220,255,.75)';
+    ctx.font = deg%45===0? 'bold 14px Arial':'10px Arial'; ctx.textAlign='center';
+    ctx.fillText(deg%45===0? (names[deg]||deg) : '·', dx, y0+17);
+    ctx.fillRect(dx-0.5, y0+22, 1, deg%15===0? 7:4);
+  }
+  ctx.restore();
+  ctx.fillStyle='#ff5d5d'; ctx.beginPath();
+  ctx.moveTo(VW/2-6, y0+30); ctx.lineTo(VW/2+6, y0+30); ctx.lineTo(VW/2, y0+23); ctx.closePath(); ctx.fill();
+  ctx.fillStyle='#fff'; ctx.font='bold 13px Arial'; ctx.textAlign='left';
+  ctx.fillText(String(Math.round(hdg)).padStart(3,'0')+'°', x0+w+8, y0+22);
+}
+function roundRect(x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r);
+  ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+
+function drawHUD(){
+  const P = F.plane, def = F.def, rt = F.route;
+  const hdg = headingDeg();
+  drawCompass(hdg);
+  /* --- route progress bar (minimap) --- */
+  const pw = Math.min(560, VW*0.5), px0 = VW/2 - pw/2, py = 56;
+  ctx.fillStyle='rgba(8,14,28,.72)'; roundRect(px0-8, py-6, pw+16, 30, 8); ctx.fill();
+  ctx.fillStyle='#22385e'; roundRect(px0, py+4, pw, 7, 3.5); ctx.fill();
+  const prog = F.free? (P.x % 6000)/6000 : clamp(P.x/(rt.dist+RW), 0, 1);
+  ctx.fillStyle='#4da3ff'; roundRect(px0, py+4, pw*prog, 7, 3.5); ctx.fill();
+  for (const r of F.rings){ if (F.free) break;
+    ctx.fillStyle = r.hit? '#3a5a3a':'#ffd75e';
+    ctx.beginPath(); ctx.arc(px0 + pw*clamp(r.x/(rt.dist+RW),0,1), py+7.5, 3.4, 0, TAU); ctx.fill(); }
+  ctx.fillStyle='#fff'; ctx.font='12px Arial'; ctx.textAlign='left';
+  ctx.fillText('🏠 ' + (F.free? 'FREE FLIGHT' : rt.from), px0, py-10+12);
+  ctx.textAlign='right';
+  ctx.fillText((F.free? 'strip every 6 km' : rt.to + ' 🏁'), px0+pw, py+2);
+  if (!F.free){ ctx.textAlign='center'; ctx.fillStyle='#a9c6ee';
+    ctx.fillText(Math.max(0, Math.round(rt.dist - P.x)) + ' m to go', VW/2, py+24+2); }
+
+  /* --- main instrument panel (bottom-left, lit) --- */
+  const ix = 16, iy = VH-172, iw = 300, ih = 156;
+  const grd = ctx.createLinearGradient(ix,iy,ix,iy+ih);
+  grd.addColorStop(0,'rgba(14,22,42,.94)'); grd.addColorStop(1,'rgba(6,10,22,.94)');
+  ctx.fillStyle=grd; roundRect(ix,iy,iw,ih,12); ctx.fill();
+  ctx.strokeStyle='rgba(130,180,255,.65)'; ctx.lineWidth=1.6; roundRect(ix,iy,iw,ih,12); ctx.stroke();
+  ctx.textAlign='left';
+  const spdKt = Math.round(P.speed*1.944), altFt = Math.max(0, Math.round((P.y - terrainH(P.x))*3.281)),
+        vsFpm = Math.round(P.vy*196.85);
+  ctx.fillStyle='#7fd4ff'; ctx.font='bold 30px "Consolas",monospace';
+  ctx.fillText(spdKt, ix+18, iy+42);
+  ctx.fillStyle='#8fa8cc'; ctx.font='10.5px Arial'; ctx.fillText('AIRSPEED KT', ix+18, iy+56);
+  ctx.fillStyle='#7be495'; ctx.font='bold 30px "Consolas",monospace';
+  ctx.fillText(altFt, ix+118, iy+42);
+  ctx.fillStyle='#8fa8cc'; ctx.font='10.5px Arial'; ctx.fillText('ALTITUDE FT AGL', ix+118, iy+56);
+  ctx.fillStyle= vsFpm<=-700? '#ff5d5d':'#ffd75e'; ctx.font='bold 21px "Consolas",monospace';
+  ctx.fillText((vsFpm>0?'+':'')+vsFpm, ix+224, iy+40);
+  ctx.fillStyle='#8fa8cc'; ctx.font='10.5px Arial'; ctx.fillText('V/S FPM', ix+224, iy+56);
+  ctx.fillStyle='#fff'; ctx.font='bold 15px "Consolas",monospace';
+  ctx.fillText('HDG ' + String(Math.round(hdg)).padStart(3,'0') + '°', ix+18, iy+80);
+  // gear + throttle + stall
+  ctx.fillStyle = P.gearDown? '#7be495':'#ff9f43'; ctx.font='bold 13px Arial';
+  ctx.fillText(P.gearDown? 'GEAR ● DOWN':'GEAR ○ UP', ix+118, iy+80);
+  ctx.fillStyle='#8fa8cc'; ctx.fillText('THR', ix+224, iy+80);
+  ctx.fillStyle='#22385e'; roundRect(ix+254, iy+68, 34, 9, 4); ctx.fill();
+  ctx.fillStyle='#ffd75e'; if (P.throttle>0.01){ roundRect(ix+254, iy+68, 34*P.throttle, 9, 4); ctx.fill(); }
+  // fuel gauge
+  const fuelFrac = F.fuel / def.fuelCap;
+  ctx.fillStyle='#8fa8cc'; ctx.font='10.5px Arial'; ctx.fillText('FUEL', ix+18, iy+100);
+  ctx.fillStyle='#22385e'; roundRect(ix+52, iy+90, 150, 10, 5); ctx.fill();
+  ctx.fillStyle= fuelFrac<0.22? '#ff5d5d':'#4da3ff';
+  if (fuelFrac>0.01){ roundRect(ix+52, iy+90, 150*fuelFrac, 10, 5); ctx.fill(); }
+  ctx.fillStyle='#c9dbf5'; ctx.font='11px Arial'; ctx.fillText(Math.round(fuelFrac*100)+'%', ix+210, iy+100);
+  // wind
+  const wtxt = (rt.wind>=0? 'TAIL ':'HEAD ') + Math.abs(Math.round(rt.wind*1.944)) + 'kt' +
+               (rt.cross? '  X-WIND ' + Math.round(rt.cross*1.944) + 'kt':'');
+  ctx.fillStyle='#a9c6ee'; ctx.font='12px Arial'; ctx.fillText('💨 ' + wtxt, ix+18, iy+122);
+  // cargo integrity
+  ctx.fillStyle='#8fa8cc'; ctx.font='10.5px Arial'; ctx.fillText('CARGO', ix+18, iy+144);
+  ctx.fillStyle='#22385e'; roundRect(ix+62, iy+134, 130, 10, 5); ctx.fill();
+  ctx.fillStyle= F.cargo<40? '#ff5d5d': F.cargo<75? '#ffd75e':'#7be495';
+  if (F.cargo>0.5){ roundRect(ix+62, iy+134, 130*F.cargo/100, 10, 5); ctx.fill(); }
+  ctx.fillStyle='#c9dbf5'; ctx.font='11px Arial'; ctx.fillText(Math.round(F.cargo)+'%', ix+200, iy+144);
+  if (F.free){ ctx.fillStyle='#ffd75e'; ctx.font='bold 13px Arial'; ctx.fillText('SCORE $'+F.score, ix+238, iy+122); }
+
+  /* --- stall / warnings (flashing, top-centre under compass) --- */
+  const agl = P.y - terrainH(P.x);
+  let warn = null;
+  if (!P.onGround && P.speed < def.stall) warn = '⚠ STALL';
+  else if (!P.onGround && !P.gearDown && agl < 45 && P.vy < 1) warn = '⚠ GEAR UP — PRESS G';
+  else if (!P.onGround && P.vy < -11 && agl < 90) warn = '⚠ SINK RATE';
+  if (warn && Math.sin(F.time*9) > -0.25){
+    ctx.fillStyle='rgba(120,10,10,.8)'; roundRect(VW/2-110, 96, 220, 34, 8); ctx.fill();
+    ctx.fillStyle='#ffb3b3'; ctx.font='bold 19px Arial'; ctx.textAlign='center';
+    ctx.fillText(warn, VW/2, 120);
+  }
+  /* --- terrain profile strip (bottom-right mini-map) --- */
+  if (!F.free){
+    const mx = VW-236, my = VH-92, mw = 220, mh = 62;
+    ctx.fillStyle='rgba(8,14,28,.72)'; roundRect(mx-6, my-16, mw+12, mh+24, 8); ctx.fill();
+    ctx.fillStyle='#8fa8cc'; ctx.font='10px Arial'; ctx.textAlign='left'; ctx.fillText('TERRAIN PROFILE', mx, my-4);
+    ctx.fillStyle='#3d6b46'; ctx.beginPath(); ctx.moveTo(mx, my+mh);
+    for (let i=0;i<=mw;i+=6){ const wx = (i/mw)*(rt.dist+RW); ctx.lineTo(mx+i, my+mh - clamp(terrainH(wx)/300,0,1)*mh); }
+    ctx.lineTo(mx+mw, my+mh); ctx.closePath(); ctx.fill();
+    ctx.fillStyle='#ffd75e'; ctx.beginPath();
+    ctx.arc(mx + mw*clamp(P.x/(rt.dist+RW),0,1), my+mh - clamp(P.y/300,0,1)*mh, 3.6, 0, TAU); ctx.fill();
+  }
+}
+
+/* ================================================================
+   FLIGHT FLOW — finish, results, screens wiring
+   ================================================================ */
+function finishFlight(){
+  if (F.over) return;
+  F.over = true; F.failed = false;
+  AudioSys.stop();
+  const rt = F.route, def = F.def;
+  const basePay = Math.round(rt.base * def.cargo);
+  const par = rt.dist / (def.maxSpeed*0.6);
+  const timeBonus = F.flightTime < par*1.2 ? Math.round(clamp((par*1.2 - F.flightTime)/(par*0.5),0,1)*400) : 0;
+  const landBonus = F.landingQuality==='PERFECT'? 350 : F.landingQuality==='SMOOTH'? 180 : 0;
+  const cargoBonus = Math.round(F.cargo * 4);
+  const ringBonus = F.earned;
+  const total = basePay + timeBonus + landBonus + cargoBonus + ringBonus;
+  let pts = (F.landingQuality==='PERFECT'?40 : F.landingQuality==='SMOOTH'?28 : 10)
+          + (F.cargo>=95?30 : F.cargo>=80?22 : F.cargo>=60?12 : 4)
+          + Math.round(timeBonus/400*30);
+  const stars = pts>=82?3 : pts>=56?2 : 1;
+  F.result = { basePay, timeBonus, landBonus, cargoBonus, ringBonus, total, stars,
+               quality:F.landingQuality, sink:F.landingSink, time:F.flightTime };
+  S.money += total; S.totalEarned += total; S.flights++;
+  const ri = S.route;
+  S.stars[ri] = Math.max(S.stars[ri]||0, stars);
+  if (ri === ROUTES.indexOf(rt)) S.route = Math.min(ROUTES.length-1, ri+1);
+  F.careerDone = (ri === ROUTES.length-1);
+  persist();
+  const fl = F;
+  setTimeout(()=>{ if (F===fl) showResults(); }, 500);
+}
+function fmtTime(s){ return Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'); }
+function showResults(){
+  show('results');
+  const t = document.getElementById('rs-title'), v = document.getElementById('rs-verdict'),
+        st = document.getElementById('rs-stars'), pay = document.getElementById('rs-pay');
+  document.getElementById('btn-rs-retry').style.display = F.free? 'none':'inline-block';
+  if (F.free){
+    t.textContent = F.crashWhy? 'FLIGHT ENDED' : 'FREE FLIGHT OVER';
+    st.innerHTML = '';
+    v.innerHTML = F.crashWhy? ('💥 ' + F.crashWhy) : 'Flight time ' + fmtTime(F.flightTime);
+    pay.innerHTML = `<div class="row"><span>Deliveries & bonuses</span><span class="money">$${F.score + F.earned}</span></div>
+      <div class="row total"><span>SCORE</span><span>$${F.score + F.earned}</span></div>`;
+    S.money += 0; persist();
+    document.getElementById('btn-rs-next').textContent = 'TITLE →';
+    return;
+  }
+  if (F.failed){
+    t.textContent = 'CONTRACT FAILED';
+    st.innerHTML = '<span class="off">✦ ✦ ✦</span>';
+    v.innerHTML = '💥 ' + (F.failWhy || 'The delivery never arrived.');
+    pay.innerHTML = `<div class="row"><span>Payment</span><span>$0</span></div>
+      <div class="row"><span>Balance</span><span class="money">$${S.money}</span></div>`;
+    document.getElementById('btn-rs-next').textContent = 'HANGAR →';
+    return;
+  }
+  const r = F.result;
+  t.textContent = 'DELIVERY COMPLETE — ' + F.route.to;
+  st.innerHTML = '✦'.repeat(r.stars) + '<span class="off">' + '✦'.repeat(3-r.stars) + '</span>';
+  v.innerHTML = `${r.quality} landing (sink ${r.sink.toFixed(1)} m/s) • cargo ${Math.round(F.cargo)}% intact • ${fmtTime(r.time)}`;
+  pay.innerHTML =
+    `<div class="row"><span>Contract (${F.route.name})</span><span>$${r.basePay}</span></div>
+     <div class="row"><span>Time bonus</span><span>$${r.timeBonus}</span></div>
+     <div class="row"><span>${r.quality} landing bonus</span><span>$${r.landBonus}</span></div>
+     <div class="row"><span>Cargo intact bonus</span><span>$${r.cargoBonus}</span></div>
+     <div class="row"><span>Bonus rings (${F.ringsHit})</span><span>$${r.ringBonus}</span></div>
+     <div class="row total"><span>PAID</span><span>$${r.total}</span></div>
+     <div class="row"><span>New balance</span><span class="money">$${S.money}</span></div>`;
+  document.getElementById('btn-rs-next').textContent = F.careerDone? 'FINISH 🏆' : 'CONTINUE →';
+}
+function showFreeResults(){ showResults(); }
+function endFlightToHangar(){ AudioSys.stop(); F = makeMenuScene(); show('hangar'); renderHangar(); }
+
+/* ---------------- hangar / briefing renders ---------------- */
+function renderHangar(){
+  document.getElementById('hg-money').textContent = '$' + S.money;
+  const wrap = document.getElementById('hg-planes'); wrap.innerHTML = '';
+  for (const p of PLANES){
+    const owned = S.owned.includes(p.id);
+    const d = document.createElement('div');
+    d.className = 'card' + (S.plane===p.id? ' sel':'') + (owned? '':' locked');
+    const bars = [['SPD', p.maxSpeed/140],['CLIMB', p.climb/17],['RANGE', p.fuelCap/220],['CARGO', p.cargo/2.5]];
+    d.innerHTML = `<h3 style="color:${p.color}">${p.name}</h3><div class="cls">${p.cls}</div>` +
+      bars.map(b=>`<div class="stat"><i>${b[0]}</i></div><div class="bar"><div style="width:${Math.round(clamp(b[1],0,1)*100)}%"></div></div>`).join('') +
+      `<div class="stat"><span>Stall ${p.stall} m/s</span><b>${owned? (S.plane===p.id?'SELECTED':'OWNED') : '$'+p.price}</b></div>`;
+    d.onclick = ()=>{
+      if (owned){ S.plane = p.id; persist(); renderHangar(); }
+      else if (S.money >= p.price){ S.money -= p.price; S.owned.push(p.id); S.plane = p.id; persist(); renderHangar(); }
+    };
+    wrap.appendChild(d);
+  }
+  const uw = document.getElementById('hg-upgrades'); uw.innerHTML = '';
+  for (const u of UPGRADES){
+    const lvl = S.upg[u.id], maxed = lvl >= u.max, cost = maxed? null : u.costs[lvl];
+    const row = document.createElement('div'); row.className = 'upg-row';
+    row.innerHTML = `<div><div class="nm">${u.name} <span class="pips">${'●'.repeat(lvl)}${'○'.repeat(u.max-lvl)}</span></div>
+      <div class="ds">${u.desc}</div></div>
+      <button class="btn small" ${maxed||S.money<cost?'disabled':''}>${maxed? 'MAX' : 'BUY $'+cost}</button>`;
+    row.querySelector('button').onclick = ()=>{ if (!maxed && S.money>=cost){ S.money-=cost; S.upg[u.id]++; persist(); renderHangar(); } };
+    uw.appendChild(row);
+  }
+  document.getElementById('title-save').textContent =
+    `Career: route ${Math.min(S.route+1, ROUTES.length)}/${ROUTES.length} • balance $${S.money} • ${S.flights} flights flown`;
+}
+function renderBrief(){
+  const rt = ROUTES[S.route], def = effPlane();
+  document.getElementById('bf-title').textContent = `ROUTE ${S.route+1}/${ROUTES.length} — ${rt.name}`;
+  const rl = document.getElementById('bf-routelist'); rl.innerHTML = '';
+  ROUTES.forEach((r,i)=>{
+    const cls = i < S.route || (S.stars[i] && i!==S.route)? 'done' : i===S.route? 'next':'lock';
+    const star = S.stars[i]? ' ' + '✦'.repeat(S.stars[i]) : '';
+    rl.innerHTML += `<div class="r ${cls}"><span>${i+1}. ${r.name} — ${r.from} → ${r.to}</span><span>${r.dist} m${star}</span></div>`;
+  });
+  const cond = [ rt.tod.toUpperCase(),
+    rt.wind>0? `tailwind ${Math.round(rt.wind*1.944)}kt` : rt.wind<0? `headwind ${Math.round(-rt.wind*1.944)}kt`:'calm wind',
+    rt.cross? `crosswind ${Math.round(rt.cross*1.944)}kt`:null, rt.gust? 'TURBULENCE':null,
+    rt.vis<0.6? 'LOW VISIBILITY':null ].filter(Boolean).join(' • ');
+  document.getElementById('bf-grid').innerHTML =
+    `<span><i>FROM</i> ${rt.from}</span><span><i>TO</i> ${rt.to}</span>
+     <span><i>DISTANCE</i> ${rt.dist} m</span><span><i>TERRAIN</i> ${rt.terrain.toUpperCase()}</span>
+     <span><i>CONDITIONS</i> ${cond}</span><span><i>CONTRACT</i> $${rt.base} × cargo ${def.cargo}</span>
+     <span style="grid-column:1/3"><i>BRIEF</i> ${rt.brief}</span>`;
+  document.getElementById('bf-plane').textContent =
+    `Aircraft: ${def.name} • stall ${def.stall} m/s • fuel ${Math.round(def.fuelCap)} • gear tolerance ${def.gearTol.toFixed(1)} m/s sink`;
+}
+function renderComplete(){
+  const tot = Object.values(S.stars).reduce((a,b)=>a+b,0);
+  document.getElementById('cc-stars').innerHTML = '✦'.repeat(Math.min(21,tot));
+  document.getElementById('cc-stats').innerHTML =
+    `Stars earned: <b>${tot} / 21</b><br>Total earned: <span class="money">$${S.totalEarned}</span> • Flights: ${S.flights}<br>Final balance: <span class="money">$${S.money}</span>`;
+}
+
+/* ---------------- start / menu scene ---------------- */
+function makeMenuScene(){
+  const st = makeFlight(ROUTES[0], false);
+  st.plane.x = 150; st.plane.speed = 0; st.plane.throttle = 0;
+  return st;
+}
+function startFlight(free){
+  F = makeFlight(free? null : ROUTES[S.route], free);
+  show(null);
+  showMsg(free? 'FREE FLIGHT — DELIVER AT ANY STRIP' : ROUTES[S.route].name.toUpperCase(), false, 2.4);
+  setTimeout(()=>{ if (mode==='fly' && F && !F.over) showMsg('THROTTLE UP (D) — ROTATE AT ' + Math.round(F.def.stall*1.1) + ' m/s', false, 3); }, 2600);
+}
+
+/* ---------------- wiring ---------------- */
+document.getElementById('btn-career').onclick = ()=>{ show('hangar'); renderHangar(); };
+document.getElementById('btn-free').onclick = ()=> startFlight(true);
+document.getElementById('btn-hangar-title').onclick = ()=>{ show('title'); renderHangar(); };
+document.getElementById('btn-reset').onclick = ()=>{
+  if (confirm('Reset career? Money, planes, upgrades and stars will be wiped.')){
+    S = defaultSave(); persist(); renderHangar();
+  } };
+document.getElementById('btn-to-brief').onclick = ()=>{ show('brief'); renderBrief(); };
+document.getElementById('btn-brief-hangar').onclick = ()=>{ show('hangar'); renderHangar(); };
+document.getElementById('btn-fly').onclick = ()=> startFlight(false);
+document.getElementById('btn-rs-next').onclick = ()=>{
+  if (F && F.free){ F = makeMenuScene(); show('title'); renderHangar(); return; }
+  if (F && F.careerDone && !F.failed){ show('complete'); renderComplete(); return; }
+  show('hangar'); renderHangar();
+};
+document.getElementById('btn-rs-retry').onclick = ()=> startFlight(false);
+document.getElementById('btn-cc-hangar').onclick = ()=>{ show('hangar'); renderHangar(); };
+document.getElementById('btn-cc-free').onclick = ()=> startFlight(true);
+
+/* ---------------- MAIN LOOP ---------------- */
+F = makeMenuScene();
+renderHangar();
+let lastT = performance.now();
+function frame(now){
+  requestAnimationFrame(frame);
+  let dt = Math.min(0.033, (now - lastT)/1000); lastT = now;
+  if (!F) return;
+  if (mode==='fly') updateFlight(dt);
+  else { F.time += dt; updateParticles(dt); }
+  // render
+  ctx.save();
+  if (F.shake > 0.2) ctx.translate(rand(-F.shake,F.shake)*0.5, rand(-F.shake,F.shake)*0.5);
+  drawSky();
+  drawSceneryBack();
+  drawClouds(false);
+  drawGround();
+  drawRings();
+  drawPlane();
+  drawBirds(F.time);
+  drawClouds(true);
+  drawParticles();
+  drawWeather();
+  ctx.restore();
+  if (mode==='fly' && !F.paused) drawHUD();
+  if (F.paused){ ctx.fillStyle='rgba(4,8,20,.45)'; ctx.fillRect(0,0,VW,VH); }
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
